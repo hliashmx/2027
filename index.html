@@ -56,6 +56,20 @@ summary{font-weight:700;cursor:pointer;min-height:28px}
 .wide{width:100%;margin-top:14px}
 #status{margin-top:20px;text-align:center}
 [hidden]{display:none!important}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;text-align:center}
+.stats div{background:var(--card);border-radius:12px;padding:8px}
+.stats b{display:block;font-size:24px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:13px;margin-top:8px}
+.cal span{padding:6px 0;border-radius:8px;background:var(--card)}
+.cal span.on{background:#1f7a4d;color:#fff;font-weight:700}
+.cal span.now{outline:2px solid var(--ink)}
+.cal span.none{background:none}
+.calhead{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.calhead button{min-width:46px}
+#prio button{min-height:60px;font-size:18px}
+#prio button:disabled{cursor:default;opacity:1;color:var(--ink)}
+#plan>summary{font-size:19px;margin-top:28px}
+input[type=time]{margin:8px 0}
 </style>
 </head>
 <body>
@@ -65,7 +79,15 @@ summary{font-weight:700;cursor:pointer;min-height:28px}
     <button id="next"></button>
     <h2>Today</h2>
     <div id="prio"></div>
-    <div class="week" id="week" role="list" aria-label="Last seven days"></div>
+    <section id="progress">
+      <h2>Progress</h2>
+      <div class="week" id="week" role="list" aria-label="Last seven days"></div>
+      <div class="stats" id="stats"></div>
+      <div class="calhead"><button id="mprev" aria-label="Previous month">‹</button><b id="mname"></b><button id="mnext" aria-label="Next month">›</button></div>
+      <div class="cal" id="cal"></div>
+    </section>
+    <details id="plan">
+    <summary>My plan</summary>
     <h2>Areas</h2>
     <div class="grid" id="map"></div>
     <h2><label for="theme">This year is mostly about</label></h2>
@@ -76,12 +98,20 @@ summary{font-weight:700;cursor:pointer;min-height:28px}
       <label for="note" id="notelabel"></label>
       <textarea id="note" rows="2" maxlength="600" placeholder="Keep… / Change…"></textarea>
     </div>
+    </details>
+    <details class="card">
+      <summary>Daily reminder</summary>
+      <label for="time">Remind me at</label>
+      <input type="time" id="time" value="21:00">
+      <button class="wide" id="remind">Add to my calendar</button>
+      <p class="mute">Creates a daily event with an alert, from 1 January to 31 December 2027. To stop it, delete the event series in Calendar.</p>
+    </details>
     <details id="how" class="card">
       <summary>How to use it</summary>
       <ol>
         <li>Tap one area and type 2 or 3 small actions.</li>
         <li>Tap ☆ on up to 3. They appear under Today.</li>
-        <li>Tick what you did. One tick makes the day green.</li>
+        <li>From 1 January 2027, tick what you did. One tick makes the day green.</li>
         <li>Once a month, tap the month and write what to keep or change.</li>
       </ol>
     </details>
@@ -114,6 +144,8 @@ const IDEAS=[
  ['Check spending each Sunday','Save a set amount on payday','Cancel one unused subscription'],
  ['Call someone on Sunday','Invite a friend for coffee','Send one thank-you message'],
  ['Share one piece of work','Keep one promise to myself each week','Write down one win on Friday']];
+const START='2027-01-01',END='2027-12-31';
+const started=()=>dayKey()>=START;
 const $=id=>document.getElementById(id);
 const KEY='plan2027';
 let state={},open=null,month=null;
@@ -123,7 +155,7 @@ const main=()=>copy(Object.assign({theme:'',months:[],prio:[],notes:{}},state.ma
 const area=i=>{const d=copy(Object.assign({name:NAMES[i],a:Array(8).fill('')},state['a'+i]));if(!String(d.name||'').trim())d.name=NAMES[i];return d};
 const log=()=>copy(Object.assign({days:{}},state.log));
 const dayKey=(back=0)=>{const d=new Date();d.setDate(d.getDate()-back);return d.toLocaleDateString('en-CA')};
-const doneOn=k=>{const m=main();return log().days[k]||(m.done&&m.done.day===k?m.done.keys:[])};
+const doneOn=k=>{if(k<START)return[];const m=main();return log().days[k]||(m.done&&m.done.day===k?m.done.keys:[])};
 const text=k=>{const [i,j]=k.split('.').map(Number);return (area(i).a[j]||'').trim()};
 const prios=()=>main().prio.filter(text);
 const status=t=>$('status').textContent=t;
@@ -136,14 +168,16 @@ function go(i){open=i;$('rows').dataset.i='';show();scrollTo(0,0)}
 function home(){
   const m=main(),list=prios(),done=doneOn(dayKey()),now=new Date();
   const days=Math.ceil((new Date(2027,0,1)-now)/864e5);
-  $('date').textContent=days>0?days+(days===1?' day':' days')+' until it starts':now.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+  $('date').textContent=!started()?days+(days===1?' day':' days')+' to go':now.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
   const filled=[0,1,2,3,4,5,6,7].map(i=>area(i).a.filter(x=>x.trim()).length);
   const first=filled.findIndex(n=>n>0),n=$('next');
   if(first<0){n.textContent='Start here: add one habit ›';n.onclick=()=>go(0)}
   else if(!list.length){n.textContent='Next: star one action ›';n.onclick=()=>go(first)}
+  else if(!started()){n.textContent='Ready. Ticking starts Friday 1 January.';n.onclick=null}
   else{const left=list.filter(k=>!done.includes(k));n.textContent=left.length?'Do this next: '+text(left[0]):'All done for today. Well done.';n.onclick=()=>$('prio').scrollIntoView({behavior:'smooth'})}
-  $('prio').replaceChildren(...(list.length?list.map(k=>{const on=done.includes(k),b=el('button',(on?'✓ ':'○ ')+text(k));b.setAttribute('aria-pressed',on);b.style.borderLeftColor=TINTS[k.split('.')[0]];
+  $('prio').replaceChildren(...(list.length?list.map(k=>{const on=done.includes(k),b=el('button',(on?'✓ ':'○ ')+text(k));b.setAttribute('aria-pressed',on);b.disabled=!started();b.style.borderLeftColor=TINTS[k.split('.')[0]];
     b.onclick=()=>{const l=log(),d=dayKey();l.days[d]=on?doneOn(d).filter(x=>x!==k):[...doneOn(d),k];save('log',l);home()};return b}):[el('p','Your starred actions show up here.','mute')]));
+  progress();
   $('week').replaceChildren(...[6,5,4,3,2,1,0].map(back=>{const k=dayKey(back),c=doneOn(k).length,w=el('div');w.setAttribute('role','listitem');w.setAttribute('aria-label',k+': '+c+' done');
     const d=new Date();d.setDate(d.getDate()-back);w.append(el('div',c?String(c):'',c?'dot on':'dot'),el('div',back?d.toLocaleDateString('en-GB',{weekday:'short'}):'Today'));return w}));
   $('map').replaceChildren(...[0,1,2,3,null,4,5,6,7].map(i=>{
@@ -153,6 +187,29 @@ function home(){
   $('months').replaceChildren(...MONTHS.map((name,i)=>{const b=el('button',name,(m.notes[i]||m.months.includes(i))?'has':'');b.setAttribute('aria-pressed',month===i);b.onclick=()=>{month=month===i?null:i;home()};return b}));
   $('review').hidden=month===null;
   if(month!==null){$('notelabel').textContent=MONTHS[month]+': what will you keep, and what will you change?';fill($('note'),m.notes[month]||'')}
+}
+let view=null;
+const keyOf=d=>d.toLocaleDateString('en-CA');
+function progress(){
+  $('progress').hidden=!started();
+  if(!started())return;
+  const now=new Date(),last=now.getFullYear()>2027?11:now.getMonth();
+  if(view===null||view>last)view=last;
+  let streak=0;for(let b=doneOn(dayKey()).length?0:1;doneOn(dayKey(b)).length;b++)streak++;
+  let month=0,total=0;for(let d=new Date(2027,0,1);keyOf(d)<=dayKey()&&keyOf(d)<=END;d.setDate(d.getDate()+1))if(doneOn(keyOf(d)).length){total++;if(d.getMonth()===view)month++}
+  $('stats').replaceChildren(...[[streak,'in a row'],[month,'in '+MONTHS[view]],[total,'in 2027']].map(([n,t])=>{const x=el('div');x.append(el('b',String(n)),el('span',t,'mute'));return x}));
+  $('mname').textContent=new Date(2027,view,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  $('mprev').disabled=view===0;$('mnext').disabled=view===last;
+  const cells=['M','T','W','T','F','S','S'].map(d=>el('span',d,'none'));
+  for(let i=(new Date(2027,view,1).getDay()+6)%7;i>0;i--)cells.push(el('span','','none'));
+  for(let n=1;n<=new Date(2027,view+1,0).getDate();n++){const k=keyOf(new Date(2027,view,n)),c=doneOn(k).length;const x=el('span',String(n),(c?'on':'')+(k===dayKey()?' now':''));if(c)x.setAttribute('aria-label',n+': '+c+' done');cells.push(x)}
+  $('cal').replaceChildren(...cells);
+}
+function reminder(){
+  const [h,m]=($('time').value||'21:00').split(':'),now=new Date(),d=new Date();
+  if(d.getHours()*60+d.getMinutes()>=h*60+ +m)d.setDate(d.getDate()+1);
+  const from=(keyOf(d)>START?keyOf(d):START).replace(/-/g,''),stamp=now.toISOString().replace(/[-:]|\.\d+/g,'');
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//plan2027//EN','BEGIN:VEVENT','UID:daily-tick@plan2027','DTSTAMP:'+stamp,'DTSTART:'+from+'T'+h+m+'00','DURATION:PT10M','RRULE:FREQ=DAILY;UNTIL=20271231T235959','SUMMARY:Tick my 2027 plan','URL:'+location.href.split('#')[0],'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Tick my 2027 plan','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
 }
 function detail(){
   const i=open,d=area(i);$('head').style.background=TINTS[i];fill($('name'),d.name);
@@ -188,6 +245,10 @@ show();
 $('export').onclick=async()=>{const f=new File([JSON.stringify({plan2027:1,state})],'2027-backup.json',{type:'application/json'});
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
   const u=URL.createObjectURL(f),l=el('a');l.href=u;l.download=f.name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$('mprev').onclick=()=>{view--;progress()};
+$('mnext').onclick=()=>{view++;progress()};
+$('remind').onclick=()=>{const u=URL.createObjectURL(new Blob([reminder()],{type:'text/calendar'})),l=el('a');l.href=u;l.download='2027-reminder.ics';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
+$('plan').open=!started();
 $('import').onclick=()=>$('file').click();
 $('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;
   try{const d=JSON.parse(await f.text());if(d.plan2027!==1||!d.state||typeof d.state!=='object')throw 0;
