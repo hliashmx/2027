@@ -56,6 +56,9 @@ summary{font-weight:700;cursor:pointer;min-height:28px}
 .wide{width:100%;margin-top:14px}
 #status{margin-top:20px;text-align:center}
 [hidden]{display:none!important}
+.extra{margin:0 54px 14px 0;display:grid;gap:6px}
+select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:10px}
+#prio small{display:block;font-size:14px;color:var(--mute)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;text-align:center}
 .stats div{background:var(--card);border-radius:12px;padding:8px}
 .stats b{display:block;font-size:24px}
@@ -111,6 +114,7 @@ input[type=time]{margin:8px 0}
       <ol>
         <li>Tap one area and type 2 or 3 small actions.</li>
         <li>Tap ☆ on up to 3. They appear under Today.</li>
+        <li>Under a starred action, choose Daily, Weekly or Once, and add a tiny next step.</li>
         <li>From 1 January 2027, tick what you did. One tick makes the day green.</li>
         <li>Once a month, tap the month and write what to keep or change.</li>
       </ol>
@@ -174,8 +178,11 @@ function home(){
   if(first<0){n.textContent='Start here: add one habit ›';n.onclick=()=>go(0)}
   else if(!list.length){n.textContent='Next: star one action ›';n.onclick=()=>go(first)}
   else if(!started()){n.textContent='Ready. Ticking starts Friday 1 January.';n.onclick=null}
-  else{const left=list.filter(k=>!done.includes(k));n.textContent=left.length?'Do this next: '+text(left[0]):'All done for today. Well done.';n.onclick=()=>$('prio').scrollIntoView({behavior:'smooth'})}
-  $('prio').replaceChildren(...(list.length?list.map(k=>{const on=done.includes(k),b=el('button',(on?'✓ ':'○ ')+text(k));b.setAttribute('aria-pressed',on);b.disabled=!started();b.style.borderLeftColor=TINTS[k.split('.')[0]];
+  else{const left=list.filter(k=>!tickedOn(k));n.textContent=left.length?'Do this next: '+(meta(left[0]).step||text(left[0])):'All done for today. Well done.';n.onclick=()=>$('prio').scrollIntoView({behavior:'smooth'})}
+  $('prio').replaceChildren(...(list.length?list.map(k=>{const when=tickedOn(k),on=!!when,info=meta(k),b=el('button',(on?'\u2713 ':'\u25cb ')+text(k));b.setAttribute('aria-pressed',on);b.style.borderLeftColor=TINTS[k.split('.')[0]];
+    b.disabled=!started()||(on&&when!==dayKey());
+    const note=[info.freq==='d'?'':info.freq==='w'?(on?'Done this week':'Weekly'):(on?'Done':'Once'),info.step&&!on?'Next step: '+info.step:''].filter(Boolean).join(' \u00b7 ');
+    if(note)b.append(el('small',note));
     b.onclick=()=>{const l=log(),d=dayKey();l.days[d]=on?doneOn(d).filter(x=>x!==k):[...doneOn(d),k];save('log',l);home()};return b}):[el('p','Your starred actions show up here.','mute')]));
   progress();
   $('week').replaceChildren(...[6,5,4,3,2,1,0].map(back=>{const k=dayKey(back),c=doneOn(k).length,w=el('div');w.setAttribute('role','listitem');w.setAttribute('aria-label',k+': '+c+' done');
@@ -211,6 +218,16 @@ function reminder(){
   const from=(keyOf(d)>START?keyOf(d):START).replace(/-/g,''),stamp=now.toISOString().replace(/[-:]|\.\d+/g,'');
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//plan2027//EN','BEGIN:VEVENT','UID:daily-tick@plan2027','DTSTAMP:'+stamp,'DTSTART:'+from+'T'+h+m+'00','DURATION:PT10M','RRULE:FREQ=DAILY;UNTIL=20271231T235959','SUMMARY:Tick my 2027 plan','URL:'+location.href.split('#')[0],'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Tick my 2027 plan','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
 }
+const FREQ={d:'Daily',w:'Weekly',o:'Once'};
+const meta=k=>Object.assign({freq:'d',step:''},(main().meta||{})[k]);
+function setMeta(k,part){const m=main();m.meta=m.meta||{};m.meta[k]=Object.assign(meta(k),part);save('main',m)}
+// the day this action was ticked within its current period, or null
+function tickedOn(k){
+  const f=meta(k).freq,today=new Date();
+  const span=f==='d'?0:f==='w'?(today.getDay()+6)%7:Math.round((today-new Date(2027,0,1))/864e5);
+  for(let b=0;b<=Math.max(span,0);b++)if(doneOn(dayKey(b)).includes(k))return dayKey(b);
+  return null;
+}
 function detail(){
   const i=open,d=area(i);$('head').style.background=TINTS[i];fill($('name'),d.name);
   if($('rows').dataset.i!==String(i)){
@@ -222,9 +239,13 @@ function detail(){
       s.onclick=()=>{const m=main(),k=i+'.'+j;m.prio=m.prio.filter(text);
         if(m.prio.includes(k))m.prio=m.prio.filter(p=>p!==k);else if(!text(k)){t.focus();return}else if(m.prio.length>=3){status('You have 3 priorities. Unstar one first.');s.animate&&s.animate([{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'none'}],200);return}else m.prio.push(k);
         save('main',m);detail()};
-      r.append(t,s);return r}));
+      r.append(t,s);const box=el('div'),x=el('div',null,'extra'),f=el('select'),st=el('input'),k=i+'.'+j;
+      for(const [v,n] of Object.entries(FREQ)){const o=el('option',n);o.value=v;f.append(o)}
+      f.setAttribute('aria-label','How often, action '+(j+1));st.maxLength=120;st.placeholder='Tiny next step (optional)';st.setAttribute('aria-label','Tiny next step, action '+(j+1));
+      f.onchange=()=>setMeta(k,{freq:f.value});st.oninput=()=>setMeta(k,{step:st.value});
+      x.append(f,st);box.append(r,x);return box}));
   }
-  [...$('rows').children].forEach((r,j)=>{const [t,s]=r.children,on=main().prio.includes(i+'.'+j)&&!!d.a[j].trim();fill(t,d.a[j]);s.textContent=on?'★':'☆';s.setAttribute('aria-pressed',on);s.setAttribute('aria-label','Priority for action '+(j+1))});
+  [...$('rows').children].forEach((box,j)=>{const [r,x]=box.children,[t,s]=r.children,[f,st]=x.children,on=main().prio.includes(i+'.'+j)&&!!d.a[j].trim();fill(t,d.a[j]);x.hidden=!on;if(on){const info=meta(i+'.'+j);f.value=info.freq;fill(st,info.step)}s.textContent=on?'★':'☆';s.setAttribute('aria-pressed',on);s.setAttribute('aria-label','Priority for action '+(j+1))});
   const p=(i+7)%8,q=(i+1)%8;$('prev').textContent='‹ '+area(p).name;$('prev').onclick=()=>go(p);$('nextarea').textContent=area(q).name+' ›';$('nextarea').onclick=()=>go(q);
   ideas();
 }
