@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My 2027 plan</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="2027">
+<meta name="theme-color" content="#16202a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<meta name="claude:search" content="A phone planner for 2027 with eight colour-coded life areas and eight small actions in each. Star up to three priorities, tick them off each day, see the last seven days and write a monthly check-in.">
+<style>
+:root{--bg:#fff;--ink:#16202a;--mute:#525c6b;--card:#eef0f3;--line:#6b7280;--inv:#16202a;--invink:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#11161d;--ink:#eef0f3;--mute:#aab3bf;--card:#222b36;--line:#8b95a3;--inv:#eef0f3;--invink:#16202a}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:480px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))}
+h1{font-size:44px;line-height:1;margin:0}
+h2{font-size:19px;margin:28px 0 10px}
+input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
+textarea{resize:none;overflow:hidden;display:block}
+button{font:inherit;color:var(--ink);background:var(--card);border:0;border-radius:12px;min-height:46px;cursor:pointer;touch-action:manipulation;transition:transform .1s}
+button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.mute{color:var(--mute);font-size:14px}
+.card{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:14px}
+summary{font-weight:700;cursor:pointer;min-height:28px}
+#next{display:block;width:100%;text-align:left;margin-top:14px;padding:14px;background:var(--inv);color:var(--invink);font-weight:700}
+#prio button{display:block;width:100%;text-align:left;padding:12px;margin-bottom:8px;border-left:10px solid}
+#prio button[aria-pressed=true]{text-decoration:line-through;color:var(--mute)}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:13px}
+.dot{height:34px;border-radius:10px;background:var(--card);display:flex;align-items:center;justify-content:center;font-weight:700;margin-bottom:2px}
+.dot.on{background:#1f7a4d;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid button{aspect-ratio:1;font-weight:700;font-size:15px;padding:6px;color:#16202a;overflow-wrap:anywhere}
+.grid small{display:block;font-weight:400;font-size:13px}
+.centre{background:var(--inv);color:var(--invink);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;text-align:center}
+.months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.months button{font-size:15px;padding:0}
+.months button.has{box-shadow:inset 0 -5px #1f7a4d}
+.months button[aria-pressed=true]{background:var(--inv);color:var(--invink)}
+.row{display:flex;gap:8px;margin-bottom:8px;align-items:flex-start}
+.row button{flex:0 0 46px;font-size:22px}
+.row button[aria-pressed=true]{background:#ffd84d;color:#16202a}
+.areahead{border-radius:14px;padding:12px;margin:12px 0;color:#16202a}
+.areahead input{background:#fff;color:#16202a;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}
+.chips button{font-size:15px;padding:8px 12px;text-align:left}
+.nav{display:flex;gap:8px;margin-top:16px}
+.nav button{flex:1;padding:0 8px}
+.wide{width:100%;margin-top:14px}
+#status{margin-top:20px;text-align:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <section id="home">
+    <div class="top"><h1>2027</h1><span class="mute" id="date"></span></div>
+    <button id="next"></button>
+    <h2>Today</h2>
+    <div id="prio"></div>
+    <div class="week" id="week" role="list" aria-label="Last seven days"></div>
+    <h2>Areas</h2>
+    <div class="grid" id="map"></div>
+    <h2><label for="theme">This year is mostly about</label></h2>
+    <textarea id="theme" rows="1" maxlength="200" placeholder="One line is enough"></textarea>
+    <h2>Monthly check-in</h2>
+    <div class="months" id="months"></div>
+    <div class="card" id="review" hidden>
+      <label for="note" id="notelabel"></label>
+      <textarea id="note" rows="2" maxlength="600" placeholder="Keep… / Change…"></textarea>
+    </div>
+    <details id="how" class="card">
+      <summary>How to use it</summary>
+      <ol>
+        <li>Tap one area and type 2 or 3 small actions.</li>
+        <li>Tap ☆ on up to 3. They appear under Today.</li>
+        <li>Tick what you did. One tick makes the day green.</li>
+        <li>Once a month, tap the month and write what to keep or change.</li>
+      </ol>
+    </details>
+    <button class="wide" id="copy">Copy my plan as text</button>
+    <button class="wide" id="export">Save a backup file</button>
+    <button class="wide" id="import">Load a backup file</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+    <textarea id="out" hidden readonly aria-label="Your plan as text"></textarea>
+  </section>
+  <section id="area" hidden>
+    <button id="back" style="padding:0 16px">‹ Home</button>
+    <div class="areahead" id="head"><label for="name">Area name</label><input id="name" maxlength="24"></div>
+    <div id="rows"></div>
+    <div class="mute" id="ideaslabel">Stuck? Tap an idea, then edit it.</div>
+    <div class="chips" id="ideas"></div>
+    <div class="nav"><button id="prev"></button><button id="nextarea"></button></div>
+  </section>
+  <div class="mute" id="status" role="status">Loading…</div>
+</main>
+<script>
+const NAMES=['Habits','Goals','Skills','Less of','Adventures','Money','People','Proud of'];
+const TINTS=['#d6e4ff','#ffe3b8','#d4efd4','#f6d5e5','#cdeef0','#fff1a8','#e6dcff','#ffd6c9'];
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const IDEAS=[
+ ['Read 10 pages before bed','No phone in the first half hour','Set tomorrow’s first task each evening'],
+ ['Send one application a week','Finish one small project','Block 2 hours for the big thing'],
+ ['Practise Dutch for 15 minutes','Edit one short clip a week','Learn one new tool this month'],
+ ['Phone off at 23:00','One evening a week without scrolling','Say no to one extra thing'],
+ ['Visit one new place this month','Go to one live event','Plan one trip'],
+ ['Check spending each Sunday','Save a set amount on payday','Cancel one unused subscription'],
+ ['Call someone on Sunday','Invite a friend for coffee','Send one thank-you message'],
+ ['Share one piece of work','Keep one promise to myself each week','Write down one win on Friday']];
+const $=id=>document.getElementById(id);
+const KEY='plan2027';
+let state={},open=null,month=null;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s){state=s.state||{}}}catch(e){}
+const copy=o=>JSON.parse(JSON.stringify(o));
+const main=()=>copy(Object.assign({theme:'',months:[],prio:[],notes:{}},state.main));
+const area=i=>{const d=copy(Object.assign({name:NAMES[i],a:Array(8).fill('')},state['a'+i]));if(!String(d.name||'').trim())d.name=NAMES[i];return d};
+const log=()=>copy(Object.assign({days:{}},state.log));
+const dayKey=(back=0)=>{const d=new Date();d.setDate(d.getDate()-back);return d.toLocaleDateString('en-CA')};
+const doneOn=k=>{const m=main();return log().days[k]||(m.done&&m.done.day===k?m.done.keys:[])};
+const text=k=>{const [i,j]=k.split('.').map(Number);return (area(i).a[j]||'').trim()};
+const prios=()=>main().prio.filter(text);
+const status=t=>$('status').textContent=t;
+function local(){try{localStorage.setItem(KEY,JSON.stringify({state}));status('Saved on this device')}catch(e){status('Could not save. Keep a backup file.')}}
+function save(id,data){state[id]=data;local()}
+function el(tag,txt,cls){const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e}
+function grow(t){t.style.height='auto';t.style.height=t.scrollHeight+3+'px'}
+function fill(t,v){if(document.activeElement!==t){t.value=v}if(t.tagName==='TEXTAREA')grow(t)}
+function go(i){open=i;$('rows').dataset.i='';show();scrollTo(0,0)}
+function home(){
+  const m=main(),list=prios(),done=doneOn(dayKey()),now=new Date();
+  const days=Math.ceil((new Date(2027,0,1)-now)/864e5);
+  $('date').textContent=days>0?days+(days===1?' day':' days')+' until it starts':now.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+  const filled=[0,1,2,3,4,5,6,7].map(i=>area(i).a.filter(x=>x.trim()).length);
+  const first=filled.findIndex(n=>n>0),n=$('next');
+  if(first<0){n.textContent='Start here: add one habit ›';n.onclick=()=>go(0)}
+  else if(!list.length){n.textContent='Next: star one action ›';n.onclick=()=>go(first)}
+  else{const left=list.filter(k=>!done.includes(k));n.textContent=left.length?'Do this next: '+text(left[0]):'All done for today. Well done.';n.onclick=()=>$('prio').scrollIntoView({behavior:'smooth'})}
+  $('prio').replaceChildren(...(list.length?list.map(k=>{const on=done.includes(k),b=el('button',(on?'✓ ':'○ ')+text(k));b.setAttribute('aria-pressed',on);b.style.borderLeftColor=TINTS[k.split('.')[0]];
+    b.onclick=()=>{const l=log(),d=dayKey();l.days[d]=on?doneOn(d).filter(x=>x!==k):[...doneOn(d),k];save('log',l);home()};return b}):[el('p','Your starred actions show up here.','mute')]));
+  $('week').replaceChildren(...[6,5,4,3,2,1,0].map(back=>{const k=dayKey(back),c=doneOn(k).length,w=el('div');w.setAttribute('role','listitem');w.setAttribute('aria-label',k+': '+c+' done');
+    const d=new Date();d.setDate(d.getDate()-back);w.append(el('div',c?String(c):'',c?'dot on':'dot'),el('div',back?d.toLocaleDateString('en-GB',{weekday:'short'}):'Today'));return w}));
+  $('map').replaceChildren(...[0,1,2,3,null,4,5,6,7].map(i=>{
+    if(i===null){const c=el('div',null,'centre');c.append(el('span','MY PLAN'),el('span',filled.reduce((a,b)=>a+b)+'/64'));return c}
+    const b=el('button',area(i).name||NAMES[i]);b.style.background=TINTS[i];b.append(el('small',filled[i]+'/8'));b.onclick=()=>go(i);return b}));
+  fill($('theme'),m.theme);
+  $('months').replaceChildren(...MONTHS.map((name,i)=>{const b=el('button',name,(m.notes[i]||m.months.includes(i))?'has':'');b.setAttribute('aria-pressed',month===i);b.onclick=()=>{month=month===i?null:i;home()};return b}));
+  $('review').hidden=month===null;
+  if(month!==null){$('notelabel').textContent=MONTHS[month]+': what will you keep, and what will you change?';fill($('note'),m.notes[month]||'')}
+}
+function detail(){
+  const i=open,d=area(i);$('head').style.background=TINTS[i];fill($('name'),d.name);
+  if($('rows').dataset.i!==String(i)){
+    $('rows').dataset.i=i;
+    $('rows').replaceChildren(...d.a.map((v,j)=>{
+      const r=el('div',null,'row'),t=el('textarea'),s=el('button');t.rows=1;t.maxLength=200;t.placeholder='Action '+(j+1);t.setAttribute('aria-label','Action '+(j+1));
+      t.oninput=()=>{const x=area(i);x.a[j]=t.value.replace(/\n/g,' ');save('a'+i,x);grow(t);ideas()};
+      t.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();t.blur()}};
+      s.onclick=()=>{const m=main(),k=i+'.'+j;m.prio=m.prio.filter(text);
+        if(m.prio.includes(k))m.prio=m.prio.filter(p=>p!==k);else if(!text(k)){t.focus();return}else if(m.prio.length>=3){status('You have 3 priorities. Unstar one first.');s.animate&&s.animate([{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'none'}],200);return}else m.prio.push(k);
+        save('main',m);detail()};
+      r.append(t,s);return r}));
+  }
+  [...$('rows').children].forEach((r,j)=>{const [t,s]=r.children,on=main().prio.includes(i+'.'+j)&&!!d.a[j].trim();fill(t,d.a[j]);s.textContent=on?'★':'☆';s.setAttribute('aria-pressed',on);s.setAttribute('aria-label','Priority for action '+(j+1))});
+  const p=(i+7)%8,q=(i+1)%8;$('prev').textContent='‹ '+area(p).name;$('prev').onclick=()=>go(p);$('nextarea').textContent=area(q).name+' ›';$('nextarea').onclick=()=>go(q);
+  ideas();
+}
+function ideas(){
+  const i=open,a=area(i).a,left=IDEAS[i].filter(x=>!a.includes(x)),room=a.findIndex(x=>!x.trim());
+  $('ideaslabel').hidden=room<0||!left.length;
+  $('ideas').replaceChildren(...(room<0?[]:left.map(x=>{const b=el('button','+ '+x);b.onclick=()=>{const y=area(i);y.a[room]=x;save('a'+i,y);detail()};return b})));
+}
+function show(){$('home').hidden=open!==null;$('area').hidden=open===null;open===null?home():detail()}
+function asText(){const m=main(),out=['MY 2027 PLAN',m.theme];NAMES.forEach((_,i)=>{const d=area(i),a=d.a.map((t,j)=>t.trim()?(m.prio.includes(i+'.'+j)?'★ ':'- ')+t.trim():'').filter(Boolean);if(a.length)out.push('',d.name,...a)});MONTHS.forEach((n,i)=>{if(m.notes[i])out.push('',n+' check-in',m.notes[i])});return out.join('\n')}
+$('back').onclick=()=>go(null);
+$('theme').oninput=()=>{const m=main();m.theme=$('theme').value;save('main',m);grow($('theme'))};
+$('note').oninput=()=>{const m=main();m.notes[month]=$('note').value;if(!$('note').value){delete m.notes[month];m.months=m.months.filter(x=>x!==month)}save('main',m);grow($('note'))};
+$('name').oninput=()=>{const x=area(open);x.name=$('name').value;save('a'+open,x)};
+$('copy').onclick=async()=>{const t=asText();try{await navigator.clipboard.writeText(t);status('Copied. Paste it into Notes.')}catch(e){const o=$('out');o.hidden=false;o.value=t;grow(o);o.select();status('Select the text and copy it.')}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)show()});
+show();
+$('export').onclick=async()=>{const f=new File([JSON.stringify({plan2027:1,state})],'2027-backup.json',{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+  const u=URL.createObjectURL(f),l=el('a');l.href=u;l.download=f.name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$('import').onclick=()=>$('file').click();
+$('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;
+  try{const d=JSON.parse(await f.text());if(d.plan2027!==1||!d.state||typeof d.state!=='object')throw 0;
+    if(Object.keys(state).length&&!confirm('Replace what is in the app with this backup?'))return;
+    state=d.state;local();show();status('Backup loaded')}catch(e){status('That file is not a 2027 backup.')}};
+status('Saved on this device');
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
