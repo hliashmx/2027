@@ -80,6 +80,7 @@ input[type=time]{margin:8px 0}
   <section id="home">
     <div class="top"><h1>2027</h1><span class="mute" id="date"></span></div>
     <button id="next"></button>
+    <div class="card" id="yearend" hidden><b>Year-end look back</b><br>What went well? What will you drop? What comes with you into 2028? Write it in December’s check-in under My plan.</div>
     <h2>Today</h2>
     <div id="prio"></div>
     <section id="progress">
@@ -103,11 +104,13 @@ input[type=time]{margin:8px 0}
     </div>
     </details>
     <details class="card">
-      <summary>Daily reminder</summary>
+      <summary>Reminders</summary>
       <label for="time">Remind me at</label>
       <input type="time" id="time" value="21:00">
-      <button class="wide" id="remind">Add to my calendar</button>
-      <p class="mute">Creates a daily event with an alert, from 1 January to 31 December 2027. To stop it, delete the event series in Calendar.</p>
+      <button class="wide" id="remind">Add the daily reminder</button>
+      <button class="wide" id="remindend">Add the year-end reminder</button>
+      <p class="mute">The year-end reminder is one event on 30 December 2027 at 18:00.</p>
+      <p class="mute">The daily button creates a daily event with an alert, from 1 January to 31 December 2027. To stop it, delete the event series in Calendar.</p>
     </details>
     <details id="how" class="card">
       <summary>How to use it</summary>
@@ -128,6 +131,7 @@ input[type=time]{margin:8px 0}
   <section id="area" hidden>
     <button id="back" style="padding:0 16px">‹ Home</button>
     <div class="areahead" id="head"><label for="name">Area name</label><input id="name" maxlength="24"></div>
+    <p class="mute" id="about"></p>
     <div id="rows"></div>
     <div class="mute" id="ideaslabel">Stuck? Tap an idea, then edit it.</div>
     <div class="chips" id="ideas"></div>
@@ -185,6 +189,7 @@ function home(){
     if(note)b.append(el('small',note));
     b.onclick=()=>{const l=log(),d=dayKey();l.days[d]=on?doneOn(d).filter(x=>x!==k):[...doneOn(d),k];save('log',l);home()};return b}):[el('p','Your starred actions show up here.','mute')]));
   progress();
+  $('yearend').hidden=dayKey()<'2027-12-20';
   $('week').replaceChildren(...[6,5,4,3,2,1,0].map(back=>{const k=dayKey(back),c=doneOn(k).length,w=el('div');w.setAttribute('role','listitem');w.setAttribute('aria-label',k+': '+c+' done');
     const d=new Date();d.setDate(d.getDate()-back);w.append(el('div',c?String(c):'',c?'dot on':'dot'),el('div',back?d.toLocaleDateString('en-GB',{weekday:'short'}):'Today'));return w}));
   $('map').replaceChildren(...[0,1,2,3,null,4,5,6,7].map(i=>{
@@ -218,6 +223,7 @@ function reminder(){
   const from=(keyOf(d)>START?keyOf(d):START).replace(/-/g,''),stamp=now.toISOString().replace(/[-:]|\.\d+/g,'');
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//plan2027//EN','BEGIN:VEVENT','UID:daily-tick@plan2027','DTSTAMP:'+stamp,'DTSTART:'+from+'T'+h+m+'00','DURATION:PT10M','RRULE:FREQ=DAILY;UNTIL=20271231T235959','SUMMARY:Tick my 2027 plan','URL:'+location.href.split('#')[0],'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Tick my 2027 plan','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
 }
+const ABOUT=['Things you repeat until they feel automatic.','Results you want to reach this year.','Things you want to get better at.','What drains you. You can write what you will do instead.','Places, events and new experiences.','Work, earning, saving and spending.','Friends, family and others you want time with.','What you want to look back on in December.'];
 const FREQ={d:'Daily',w:'Weekly',o:'Once'};
 const meta=k=>Object.assign({freq:'d',step:''},(main().meta||{})[k]);
 function setMeta(k,part){const m=main();m.meta=m.meta||{};m.meta[k]=Object.assign(meta(k),part);save('main',m)}
@@ -229,7 +235,7 @@ function tickedOn(k){
   return null;
 }
 function detail(){
-  const i=open,d=area(i);$('head').style.background=TINTS[i];fill($('name'),d.name);
+  const i=open,d=area(i);$('head').style.background=TINTS[i];fill($('name'),d.name);$('about').textContent=ABOUT[i];
   if($('rows').dataset.i!==String(i)){
     $('rows').dataset.i=i;
     $('rows').replaceChildren(...d.a.map((v,j)=>{
@@ -269,6 +275,9 @@ $('export').onclick=async()=>{const f=new File([JSON.stringify({plan2027:1,state
 $('mprev').onclick=()=>{view--;progress()};
 $('mnext').onclick=()=>{view++;progress()};
 $('remind').onclick=()=>{const u=URL.createObjectURL(new Blob([reminder()],{type:'text/calendar'})),l=el('a');l.href=u;l.download='2027-reminder.ics';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
+$('remindend').onclick=()=>{const stamp=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//plan2027//EN','BEGIN:VEVENT','UID:year-end@plan2027','DTSTAMP:'+stamp,'DTSTART:20271230T180000','DURATION:PT30M','SUMMARY:Look back at my 2027 plan','URL:'+location.href.split('#')[0],'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Look back at my 2027 plan','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
+  const u=URL.createObjectURL(new Blob([ics],{type:'text/calendar'})),l=el('a');l.href=u;l.download='2027-year-end.ics';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
 $('plan').open=!started();
 $('import').onclick=()=>$('file').click();
 $('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;
